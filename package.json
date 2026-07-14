@@ -1,0 +1,10 @@
+{
+  "name": "opencode-history-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Global history manager for opencode",
+  "scripts": {
+    "install:opencode": "node install.js",
+    "uninstall:opencode": "node uninstall.js"
+  }
+}
