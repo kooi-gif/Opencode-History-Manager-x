@@ -1,8 +1,8 @@
 {
   "name": "opencode-history-manager",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Global history manager for opencode",
+  "description": "Global history manager for opencode. ESM plugin, configurable tilde paths, defensive uninstall.",
   "scripts": {
     "install:opencode": "node install.js",
     "uninstall:opencode": "node uninstall.js"

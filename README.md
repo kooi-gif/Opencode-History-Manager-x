@@ -58,7 +58,7 @@ npm run uninstall:opencode
 
 安装脚本会把这些文件复制到 `~/.config/opencode/`：
 
-- `plugins/global-history.js`
+- `plugins/global-history.mjs` (ESM)
 - `commands/history-projects.md`
 - `commands/history-sessions.md`
 - `commands/history-load.md`
@@ -85,7 +85,7 @@ npm run uninstall:opencode
 │                   ├── raw.json
 │                   └── summary.md
 └── plugins/
-    └── global-history.js
+    └── global-history.mjs
 ```
 
 ## 适合什么场景
@@ -116,7 +116,7 @@ npm run uninstall:opencode
 │   │   ├── history-projects.md
 │   │   └── history-sessions.md
 │   └── plugins/
-│       └── global-history.js
+│       └── global-history.mjs
 ├── install.js
 ├── uninstall.js
 ├── package.json

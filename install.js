@@ -4,7 +4,25 @@ const os = require("node:os")
 
 const sourceRoot = __dirname
 const assetsRoot = path.join(sourceRoot, "assets")
-const targetRoot = path.join(os.homedir(), ".config", "opencode")
+const skillsRoot = path.join(sourceRoot, "skills")
+const homeDir = os.homedir()
+const targetRoot = path.join(homeDir, ".config", "opencode")
+const agentsAbsolutePath = path.join(targetRoot, "AGENTS.md")
+const skillsAbsoluteDir = path.join(targetRoot, "skills")
+
+function toTildePath(absolutePath) {
+  if (process.platform === "win32") {
+    return absolutePath
+  }
+  const home = os.homedir()
+  if (home && (absolutePath === home || absolutePath.startsWith(home + path.sep))) {
+    return absolutePath.replace(home, "~")
+  }
+  return absolutePath
+}
+
+const agentsPathInConfig = toTildePath(agentsAbsolutePath)
+const skillsDirInConfig = toTildePath(skillsAbsoluteDir)
 
 async function ensureDir(dir) {
   await fs.mkdir(dir, { recursive: true })
@@ -56,9 +74,50 @@ function ensureInstructionsEntry(text, agentsPath) {
 }\n`
 }
 
+function ensureSkillsEntry(text, skillsDir) {
+  const entry = JSON.stringify(skillsDir)
+  if (text.includes(entry)) return text
+
+  const skillsMatch = text.match(/"skills"\s*:\s*\{[^}]*\}/s)
+  if (skillsMatch) {
+    const full = skillsMatch[0]
+    if (full.includes('"paths"')) {
+      const pathsMatch = full.match(/"paths"\s*:\s*\[(.*?)\]/s)
+      if (pathsMatch) {
+        const inner = pathsMatch[1].trim()
+        if (inner.includes(entry)) return text
+        const nextInner = inner ? `${inner},\n        ${entry}` : `\n        ${entry}\n      `
+        return text.replace(full, full.replace(pathsMatch[0], `"paths": [${nextInner}]`))
+      }
+    }
+    const closeBrace = full.lastIndexOf("}")
+    const prefix = full.slice(0, closeBrace)
+    return text.replace(full, `${prefix.trimEnd()},\n    "paths": [\n      ${entry}\n    ]\n  }`)
+  }
+
+  const instructionsIndex = text.search(/"instructions"\s*:/)
+  if (instructionsIndex >= 0) {
+    const beforeInstructions = text.slice(0, instructionsIndex)
+    const fromInstructions = text.slice(instructionsIndex)
+    const match = fromInstructions.match(/"[^"]+"\s*:\s*\[.*?\],?\s*/s)
+    if (match) {
+      const fullMatch = match[0]
+      if (!beforeInstructions.includes('"skills"')) {
+        return `${beforeInstructions}  "skills": {\n    "paths": [\n      ${entry}\n    ]\n  },\n${fromInstructions}`
+      }
+    }
+  }
+
+  const lastBrace = text.lastIndexOf("}")
+  if (lastBrace >= 0 && !text.includes('"skills"')) {
+    return `${text.slice(0, lastBrace).trimEnd()},\n  "skills": {\n    "paths": [\n      ${entry}\n    ]\n  }\n${text.slice(lastBrace)}`
+  }
+
+  return text
+}
+
 async function ensureConfig() {
   const configPath = path.join(targetRoot, "opencode.jsonc")
-  const agentsPath = "~/.config/opencode/AGENTS.md"
 
   let text = ""
   try {
@@ -69,7 +128,10 @@ async function ensureConfig() {
 }\n`
   }
 
-  const next = ensureInstructionsEntry(text, agentsPath)
+  const next = ensureSkillsEntry(
+    ensureInstructionsEntry(text, agentsPathInConfig),
+    skillsDirInConfig
+  )
   await fs.writeFile(configPath, next, "utf8")
 }
 
@@ -78,13 +140,14 @@ async function main() {
   await copyRecursive(path.join(assetsRoot, "plugins"), path.join(targetRoot, "plugins"))
   await copyRecursive(path.join(assetsRoot, "commands"), path.join(targetRoot, "commands"))
   await copyRecursive(path.join(assetsRoot, "AGENTS.md"), path.join(targetRoot, "AGENTS.md"))
+  await copyRecursive(skillsRoot, path.join(targetRoot, "skills"))
   await ensureDir(path.join(targetRoot, "history"))
   await ensureConfig()
 
   process.stdout.write([
     "Installed global opencode history plugin.",
     `Target: ${targetRoot}`,
-    "Restart opencode to activate the plugin and commands.",
+    "Restart opencode to activate the plugin, commands, and skills.",
   ].join("\n"))
 }
 
